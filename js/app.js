@@ -410,12 +410,12 @@
       document.title = (curTab === 'home' ? '' : TAB_LABEL[curTab] + '｜') + TRIP.title;
     }
   }
-  function onMissing() {
+  function onMissing(trashed) {
     loaded = false; pending = null;
     document.body.classList.add('trip-loading');
     TABS.forEach((t) => { $('#view-' + t).hidden = t !== 'home'; });
-    $('#view-home').innerHTML = `<div class="card msg"><h1>找不到這個行程</h1><p class="muted">可能已經被刪除，或網址有誤。</p><p><a class="cd-link" href="./">回到所有行程</a></p></div>`;
-    document.title = '找不到行程';
+    $('#view-home').innerHTML = `<div class="card msg"><h1>${trashed ? '這個行程在垃圾桶裡' : '找不到這個行程'}</h1><p class="muted">${trashed ? '到行程列表最下面的「垃圾桶」就能還原。' : '可能已經被永久刪除，或網址有誤。'}</p><p><a class="cd-link" href="./">回到所有行程</a></p></div>`;
+    document.title = trashed ? '行程在垃圾桶' : '找不到行程';
   }
   function flushPending() { if (pending) { const d = pending; pending = null; applyRemote(d); } }
 

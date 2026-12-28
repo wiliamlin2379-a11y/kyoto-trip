@@ -77,14 +77,22 @@
     </article>`;
   }
 
+  const fmt = (ms) => { const d = new Date(ms + 8 * 3600000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+
   function render() {
     const root = $('#view-lib');
     if (!items) { root.innerHTML = '<p class="muted">載入中…</p>'; return; }
-    const sorted = items.slice().sort((a, b) => (a.start || '9999') < (b.start || '9999') ? 1 : -1);
+    const trash = items.filter((x) => x.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt);
+    const live = items.filter((x) => !x.deletedAt);
+    const sorted = live.slice().sort((a, b) => (a.start || '9999') < (b.start || '9999') ? 1 : -1);
     root.innerHTML = `
       <div class="page-h"><h1>旅遊行程</h1><span class="sub">每個行程都是獨立的一份，點進去看或編輯</span></div>
       <div class="lib-actions"><button type="button" class="btn-main" id="lib-new">＋ 新增行程</button> <button type="button" class="btn-sub" id="lib-import">⬆ 匯入</button></div>
       ${sorted.length ? `<div class="trip-grid">${sorted.map(card).join('')}</div>` : `<div class="card msg"><h2>還沒有任何行程</h2><p class="muted">按「新增行程」開始規劃，或先複製一份京都範例來看看。</p></div>`}
+      ${trash.length ? `<section class="trash" aria-labelledby="h-trash"><h2 class="sec-h" id="h-trash">🗑 垃圾桶（${trash.length}）</h2>
+        <p class="muted trash-tip">刪掉的行程先放在這裡，按「還原」就會回到列表。按「永久刪除」才會真的消失。</p>
+        <ul class="trash-list">${trash.map((t) => `<li class="card trash-item"><div><b>${esc(t.title)}</b><small>${t.nDays} 天 · 刪除於 ${fmt(t.deletedAt)}</small></div>
+          <div class="trash-btns"><button type="button" class="pill" data-lib-restore="${esc(t.id)}">↩ 還原</button><button type="button" class="pill danger" data-lib-purge="${esc(t.id)}">永久刪除</button></div></li>`).join('')}</ul></section>` : ''}
       <p class="foot"><button type="button" class="linkish" id="lib-sample">＋ 複製一份「京都晚秋追楓」範例行程</button></p>`;
   }
 
@@ -143,13 +151,21 @@
     if (e.target.closest('#lib-new')) { newForm(); return; }
     const sm = e.target.closest('#lib-sample');
     if (sm) { createAndGo(JSON.parse(JSON.stringify(window.DEFAULT_TRIP)), sm); return; }
+    const act = (btn, fn, errMsg) => fn().catch(() => alert(errMsg));
     const del = e.target.closest('[data-lib-del]');
     if (del) {
       const t = items.find((x) => x.id === del.dataset.libDel);
-      if (!t || !confirm(`確定要刪除「${t.title}」嗎？這個行程的所有內容和勾選紀錄都會消失，所有人都看不到，而且無法復原。`)) return;
-      Cloud.removeTrip(t.id).then(() => {
-        if (!Cloud.configured) { items = items.filter((x) => x.id !== t.id); render(); }
-      }).catch(() => alert('刪除失敗，請檢查網路或 Firestore 規則。'));
+      if (!t || !confirm(`把「${t.title}」移到垃圾桶嗎？\n所有人的列表都會看不到它，但可以在最下面的「垃圾桶」還原。`)) return;
+      act(del, () => Cloud.removeTrip(t.id), '刪除失敗，請檢查網路或 Firestore 規則（規則要允許 deletedAt 欄位）。');
+      return;
+    }
+    const rs = e.target.closest('[data-lib-restore]');
+    if (rs) { act(rs, () => Cloud.restoreTrip(rs.dataset.libRestore), '還原失敗，請檢查網路或 Firestore 規則。'); return; }
+    const pg = e.target.closest('[data-lib-purge]');
+    if (pg) {
+      const t = items.find((x) => x.id === pg.dataset.libPurge);
+      if (!t || !confirm(`永久刪除「${t.title}」？這個行程的所有內容和勾選紀錄會真的消失，無法復原。\n（建議先按列表上的「⬇ 備份」存一份）`)) return;
+      act(pg, () => Cloud.purgeTrip(t.id), '永久刪除失敗，請檢查網路或 Firestore 規則。');
     }
   });
 
