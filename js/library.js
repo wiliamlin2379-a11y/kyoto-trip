@@ -31,10 +31,10 @@
     };
   }
 
-  async function createAndGo(trip, btn) {
+  async function createAndGo(trip, btn, checks) {
     if (btn) btn.disabled = true;
     try {
-      const id = await Cloud.createTrip(trip);
+      const id = await Cloud.createTrip(trip, checks);
       location.href = '?trip=' + encodeURIComponent(id);
     } catch (e) {
       if (btn) btn.disabled = false;
@@ -72,6 +72,7 @@
           ${t.cities.length ? `<p class="trip-cities">${t.cities.map(esc).join('・')}</p>` : ''}
         </div>
       </a>
+      <div class="card-tools"><button type="button" class="pill" data-lib-bk="${esc(t.id)}">⬇ 備份</button></div>
       <div class="ed-row ed"><button type="button" class="pill ed danger" data-lib-del="${esc(t.id)}">刪除這個行程</button></div>
     </article>`;
   }
@@ -82,12 +83,63 @@
     const sorted = items.slice().sort((a, b) => (a.start || '9999') < (b.start || '9999') ? 1 : -1);
     root.innerHTML = `
       <div class="page-h"><h1>旅遊行程</h1><span class="sub">每個行程都是獨立的一份，點進去看或編輯</span></div>
-      <div class="lib-actions"><button type="button" class="btn-main" id="lib-new">＋ 新增行程</button></div>
+      <div class="lib-actions"><button type="button" class="btn-main" id="lib-new">＋ 新增行程</button> <button type="button" class="btn-sub" id="lib-import">⬆ 匯入</button></div>
       ${sorted.length ? `<div class="trip-grid">${sorted.map(card).join('')}</div>` : `<div class="card msg"><h2>還沒有任何行程</h2><p class="muted">按「新增行程」開始規劃，或先複製一份京都範例來看看。</p></div>`}
       <p class="foot"><button type="button" class="linkish" id="lib-sample">＋ 複製一份「京都晚秋追楓」範例行程</button></p>`;
   }
 
+  function download(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name.replace(/[^\p{L}\p{N} _-]/gu, '') + '-備份.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  /* ---------- 匯入：備份檔或行程文字 ---------- */
+  function importModal() {
+    const ov = document.createElement('div'); ov.className = 'modal';
+    ov.innerHTML = `<div class="modal-card imp-card" role="dialog" aria-modal="true" aria-labelledby="m-title"><h2 id="m-title">匯入行程</h2>
+      <form novalidate>
+        <div class="fld"><label for="imp-file">選擇檔案</label><input id="imp-file" type="file" accept=".json,.txt,text/plain,application/json"><small class="fh">備份檔（.json）或行程筆記（.txt）都可以</small></div>
+        <div class="fld"><label for="imp-text">或直接貼上行程文字</label><textarea id="imp-text" rows="9" placeholder="過年快樂大阪行&#10;&#10;🌼待辦事項：&#10;⭕️旅遊險&#10;&#10;🌼行程：&#10;2/05（五）除夕&#10;預計 7:00 出發&#10;🍱午餐：美食街"></textarea>
+          <small class="fh imp-tip">第一行是行程名稱；「2/05（五）」這種日期列會分成每一天；🍱 🥐 開頭是用餐；空行隔開的段落是景點；⭕️ ✅️ 開頭是待辦。認不出的內容會放進說明，匯入後再整理。</small></div>
+        <div class="fld"><label for="imp-tz">目的地時區（倒數用）</label><select id="imp-tz">${E.TZ.map(([a, b]) => `<option value="${a}">${esc(b)}</option>`).join('')}</select></div>
+        <p class="form-err" role="alert" hidden></p>
+        <div class="modal-actions"><button type="submit" class="btn-main">匯入</button><button type="button" class="btn-sub" data-cancel>取消</button></div>
+      </form></div>`;
+    document.body.appendChild(ov); document.body.classList.add('modal-open');
+    const f = $('form', ov), err = $('.form-err', ov);
+    const close = () => { ov.remove(); document.body.classList.remove('modal-open'); };
+    const fail = (m) => { err.textContent = m; err.hidden = false; };
+    ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-cancel]')) close(); });
+    ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.hidden = true;
+      const file = $('#imp-file', ov).files[0];
+      let text = $('#imp-text', ov).value;
+      if (file) { try { text = await file.text(); } catch (x) { return fail('讀不到這個檔案'); } }
+      if (!text.trim()) return fail('請選擇檔案，或貼上行程文字');
+      let trip, checks = {};
+      const bk = TripImport.parseBackup(text);
+      if (bk) { trip = window.App.norm(bk.trip); checks = bk.checks; }
+      else {
+        const r = TripImport.parseText(text, { tz: $('#imp-tz', ov).value });
+        const st = r.stat;
+        if (!st.days && !confirm('沒有認出任何一天（日期列要像「2/06（六）初一」）。\n還是要把這些文字匯入成一個空行程嗎？')) return;
+        if (st.days && !confirm(`認出「${r.trip.title}」：${st.days} 天、${st.stops} 個景點／用餐、${st.prep + st.todos} 個待辦、${st.flights} 段航班。\n匯入後可以再修改，要匯入嗎？`)) return;
+        trip = window.App.norm(r.trip); checks = r.checks;
+      }
+      if (JSON.stringify(trip).length > 190000) return fail('內容太大了（超過 19 萬字），請分成幾個行程');
+      close();
+      createAndGo(trip, null, checks);
+    });
+    $('#imp-text', ov).focus();
+  }
+
   document.addEventListener('click', (e) => {
+    if (e.target.closest('#lib-import')) { importModal(); return; }
+    const bk = e.target.closest('[data-lib-bk]');
+    if (bk) { const t = items.find((x) => x.id === bk.dataset.libBk); if (t) download(t.title, JSON.stringify({ format: 'trip-backup', v: 1, savedAt: new Date().toISOString(), trip: t.raw, checks: t.checks || {} }, null, 1)); return; }
     if (e.target.closest('#lib-new')) { newForm(); return; }
     const sm = e.target.closest('#lib-sample');
     if (sm) { createAndGo(JSON.parse(JSON.stringify(window.DEFAULT_TRIP)), sm); return; }

@@ -60,8 +60,8 @@
   }
   const saveIds = (list) => lsSet(LS_INDEX, JSON.stringify(list));
 
-  const summary = (id, trip, updatedAt) => ({
-    id, title: trip.title || '(未命名)', sub: trip.sub || '', cities: trip.cities || [],
+  const summary = (id, trip, updatedAt, checks) => ({
+    raw: trip, checks: checks || {}, id, title: trip.title || '(未命名)', sub: trip.sub || '', cities: trip.cities || [],
     start: (trip.days && trip.days[0] && trip.days[0].date) || trip.start || '',
     end: (trip.days && trip.days.length && trip.days[trip.days.length - 1].date) || trip.end || '',
     nDays: (trip.days || []).length, art: (trip.days && trip.days[0] && trip.days[0].art) || 'pagoda',
@@ -121,7 +121,7 @@
     /* ----- 行程列表 ----- */
     async watchList(cb, onStatus) {
       onStatus = onStatus || function () {};
-      const local = () => cb(localIds().map((id) => { const t = parse(lsGet(kTrip(id)), null); return t ? summary(id, t, 0) : null; }).filter(Boolean));
+      const local = () => cb(localIds().map((id) => { const t = parse(lsGet(kTrip(id)), null); return t ? summary(id, t, 0, parse(lsGet(kCheck(id)), {})) : null; }).filter(Boolean));
       if (!configured) { onStatus('local', '本機模式'); local(); return; }
       onStatus('connecting', '連線中…');
       const f = await ensure();
@@ -129,22 +129,23 @@
       Cloud.mode = 'cloud';
       f.onSnapshot(f.collection(db, COL), (snap) => {
         const out = [];
-        snap.forEach((d) => { const t = parse((d.data() || {}).trip, null); if (t) out.push(summary(d.id, t, (d.data() || {}).updatedAt)); });
+        snap.forEach((d) => { const t = parse((d.data() || {}).trip, null); if (t) out.push(summary(d.id, t, (d.data() || {}).updatedAt, (d.data() || {}).checks)); });
         cb(out);
         onStatus('cloud', '雲端同步中');
       }, (err) => { onStatus('error', err && err.code === 'permission-denied' ? '沒有讀取權限（檢查 Firestore 規則）' : '雲端讀取失敗'); });
     },
 
-    async createTrip(trip) {
+    async createTrip(trip, chk) {
       const id = newId();
+      chk = chk || {};
       if (!configured) {
-        lsSet(kTrip(id), JSON.stringify(trip));
+        lsSet(kTrip(id), JSON.stringify(trip)); lsSet(kCheck(id), JSON.stringify(chk));
         const ids = localIds(); ids.push(id); saveIds(ids);
         return id;
       }
       const f = await ensure();
       if (!f) throw new Error('雲端連不上');
-      const write = f.setDoc(f.doc(db, COL, id), { trip: JSON.stringify(trip), checks: {}, updatedAt: Date.now() });
+      const write = f.setDoc(f.doc(db, COL, id), { trip: JSON.stringify(trip), checks: chk, updatedAt: Date.now() });
       await Promise.race([write, new Promise((_, rej) => setTimeout(() => rej(new Error('逾時')), 10000))]);
       return id;
     },

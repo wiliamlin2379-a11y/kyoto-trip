@@ -49,6 +49,7 @@
   const md = (iso) => { const [, m, d] = iso.split('-'); return `${+m}/${+d}`; };
   const MODE = { walk: 't-green', bus: 't-yellow', subway: 't-aqua', train: 't-coral', jr: 't-coral', scenic: 't-coral', special: 't-coral' };
   const MODE_NAME = { walk: '步行', bus: '市巴士', subway: '地鐵', train: '電車', jr: 'JR', scenic: '小火車', special: '特快' };
+  const linkify = (h) => h.replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
   const mapUrl = (q) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 
   /* ---------- 首頁 ---------- */
@@ -81,6 +82,7 @@
             <p class="cd-lab" id="cd-lab"></p>
             <div id="cd"></div>
             <div class="ed-row ed">${edBtn('trip-edit', '', '修改標題與城市')}</div>
+            <p class="bk"><button type="button" class="linkish" id="bk-dl">⬇ 下載這個行程的備份檔</button></p>
           </div>
         </section>
 
@@ -175,7 +177,7 @@
           ${hasMore ? `<button class="pill tog" aria-expanded="false" aria-controls="${id}" aria-label="展開${esc(p.name)}的詳細說明">詳細說明${ICONS.chev}</button>` : ''}
         </div>
         ${hasMore ? `<div class="stop-more" id="${id}" hidden>
-          ${p.feature ? `<p><span class="lab">特色</span>${esc(p.feature)}</p>` : ''}
+          ${p.feature ? `<p><span class="lab">特色</span>${linkify(esc(p.feature))}</p>` : ''}
           ${p.caution ? `<p><span class="lab warn">注意</span>${esc(p.caution)}</p>` : ''}
         </div>` : ''}
         ${tools}
@@ -299,17 +301,17 @@
   function stayCard(s, i) {
     const v = (x) => x ? esc(x) : '<span class="tbd">待補</span>';
     return `<article class="card stay ${s.color}">
-      <header><div><span class="tag t-plain">${esc(s.city)} · ${esc(s.area)}</span></div><span>${esc(s.range)}${s.nights ? ' · ' + esc(s.nights) : ''}</span></header>
+      <header><div><span class="tag t-plain">${[s.city, s.area].filter(Boolean).map(esc).join(' · ') || '住宿'}</span></div><span>${esc(s.range)}${s.nights ? ' · ' + esc(s.nights) : ''}</span></header>
       <div class="stay-body">
         <h2>${s.name ? esc(s.name) : '飯店名稱 <span class="tbd">待補</span>'}</h2>
         <dl class="info" style="margin-top:10px">
-          <dt>住址</dt><dd>${v(s.address)}</dd>
+          <dt>住址</dt><dd>${s.address ? linkify(esc(s.address)) : v('')}</dd>
           <dt>訂房編號</dt><dd>${v(s.booking)}</dd>
           <dt>入住</dt><dd>${v(s.checkin)}</dd>
           <dt>退房</dt><dd>${v(s.checkout)}</dd>
           <dt>電話</dt><dd>${v(s.phone)}</dd>
         </dl>
-        <ul>${s.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
+        <ul>${s.notes.map((n) => `<li>${linkify(esc(n))}</li>`).join('')}</ul>
         <div class="ed-row ed">${edBtn('stay-edit', `data-i="${i}"`, '修改')}${edBtn('stay-del', `data-i="${i}"`, '刪除', 'danger')}</div>
       </div>
     </article>`;
@@ -451,6 +453,14 @@
         tog.setAttribute('aria-expanded', open ? 'false' : 'true');
         $('#' + tog.getAttribute('aria-controls')).hidden = open;
       }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#bk-dl')) return;
+      const blob = new Blob([JSON.stringify({ format: 'trip-backup', v: 1, savedAt: new Date().toISOString(), trip: TRIP, checks }, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = (TRIP.title || '行程').replace(/[^\p{L}\p{N} _-]/gu, '') + '-備份.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
 
     document.addEventListener('change', (e) => {
