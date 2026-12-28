@@ -7,6 +7,7 @@
   const A = window.App;
   const { esc, $, $$ } = A;
   const T = () => A.trip;
+  const LIB = !!window.__libMode;
   const uid = (p) => p + '-' + Math.random().toString(36).slice(2, 8);
   const lines = (s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
@@ -14,6 +15,7 @@
   const COLOR = [['coral', '珊瑚粉'], ['yellow', '山吹黃'], ['aqua', '水藍'], ['green', '抹茶綠']];
   const MODES = [['walk', '步行'], ['bus', '市巴士'], ['subway', '地鐵'], ['train', '電車'], ['jr', 'JR'], ['scenic', '小火車'], ['special', '特快']];
   const CATS = [['sight', '景點'], ['start', '起點'], ['hotel', '住宿'], ['station', '車站']];
+  const TZ = [['+09:00', '日本・韓國（UTC+9）'], ['+08:00', '台灣・香港・新加坡・中國（UTC+8）'], ['+07:00', '泰國・越南（UTC+7）'], ['+01:00', '歐洲中部（UTC+1）'], ['+00:00', '英國（UTC+0）'], ['-05:00', '美東（UTC-5）'], ['-08:00', '美西（UTC-8）']];
   const MEALS = [['早餐', '早餐'], ['午餐', '午餐'], ['晚餐', '晚餐'], ['點心', '點心']];
 
   /* ---------- 彈出表單 ---------- */
@@ -144,9 +146,9 @@
     'trip-edit'() {
       const t = T();
       form({
-        title: '修改標題與城市', values: { title: t.title, sub: t.sub, cities: t.cities.join('、') },
-        fields: [{ k: 'title', label: '行程名稱', t: 'text', req: 1, max: 30 }, { k: 'sub', label: '副標題', t: 'text', max: 60 }, { k: 'cities', label: '城市', t: 'text', hint: '用頓號或逗號分開，例如 京都、大阪' }],
-        save(v) { t.title = v.title; t.sub = v.sub; t.cities = v.cities.split(/[、,，\s]+/).filter(Boolean); A.commit(); document.title = t.title; }
+        title: '修改標題與城市', values: { title: t.title, sub: t.sub, cities: t.cities.join('、'), tz: t.tz },
+        fields: [{ k: 'title', label: '行程名稱', t: 'text', req: 1, max: 30 }, { k: 'sub', label: '副標題', t: 'text', max: 60 }, { k: 'cities', label: '城市', t: 'text', hint: '用頓號或逗號分開，例如 京都、大阪' }, { k: 'tz', label: '目的地時區（倒數用）', t: 'select', opts: TZ }],
+        save(v) { t.title = v.title; t.sub = v.sub; t.tz = v.tz; t.cities = v.cities.split(/[、,，\s]+/).filter(Boolean); A.commit(); document.title = t.title; }
       });
     },
     'flight-edit'(b) {
@@ -279,14 +281,7 @@
       const s = T().stays[+b.dataset.i], i = +b.dataset.i;
       stayForm('修改住宿', Object.assign({}, s, { notes: s.notes.join('\n') }), (v) => { Object.assign(s, v); A.commit(); }, () => { T().stays.splice(i, 1); A.commit(); });
     },
-    'stay-del'(b) { if (confirm('確定要刪除這筆住宿嗎？')) { T().stays.splice(+b.dataset.i, 1); A.commit(); } },
-
-    reset() {
-      if (!confirm('要把所有行程、清單、住宿都還原成最初的預設內容嗎？這會覆蓋掉大家的修改。')) return;
-      A.trip = JSON.parse(JSON.stringify(window.DEFAULT_TRIP));
-      A.curDay = 1;
-      A.commit();
-    }
+    'stay-del'(b) { if (confirm('確定要刪除這筆住宿嗎？')) { T().stays.splice(+b.dataset.i, 1); A.commit(); } }
   };
 
   function delById(key, id) { const t = T(); t[key] = t[key].filter((x) => x.id !== id); A.commit(); }
@@ -327,8 +322,7 @@
     const bar = document.createElement('div');
     bar.className = 'edbar';
     bar.innerHTML = `<span class="sync" id="sync" role="status"></span>
-      <button type="button" class="edbar-btn" id="ed-reset" data-ed="reset" hidden>還原預設</button>
-      <button type="button" class="edbar-btn main" id="ed-toggle" aria-pressed="false">✎ 編輯</button>`;
+      <button type="button" class="edbar-btn main" id="ed-toggle" aria-pressed="false">${LIB ? '✎ 管理' : '✎ 編輯'}</button>`;
     document.body.appendChild(bar);
     $('#ed-toggle').addEventListener('click', () => setEditing(!document.body.classList.contains('editing')));
   }
@@ -336,8 +330,7 @@
     document.body.classList.toggle('editing', on);
     const t = $('#ed-toggle');
     t.setAttribute('aria-pressed', on ? 'true' : 'false');
-    t.textContent = on ? '✓ 完成' : '✎ 編輯';
-    $('#ed-reset').hidden = !on;
+    t.textContent = on ? '✓ 完成' : LIB ? '✎ 管理' : '✎ 編輯';
     try { sessionStorage.setItem('kyoto-editing', on ? '1' : ''); } catch (e) { /* 忽略 */ }
   }
   const STATUS_CLS = { local: 'is-local', cloud: 'is-cloud', connecting: 'is-wait', error: 'is-err' };
@@ -358,5 +351,5 @@
   if (window.__cloudStatus) setStatus(...window.__cloudStatus);
   try { if (sessionStorage.getItem('kyoto-editing')) setEditing(true); } catch (e) { /* 忽略 */ }
 
-  window.Editor = { busy: () => !!open, setStatus };
+  window.Editor = { busy: () => !!open, setStatus, form, TZ, ART, COLOR, uid };
 })();

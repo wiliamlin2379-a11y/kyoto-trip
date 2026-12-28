@@ -1,5 +1,5 @@
 /* ============================================================
-   京都晚秋追楓 — 頁面邏輯
+   旅遊行程網站 — 頁面邏輯（單一行程）
    分頁：首頁 / 行程 / 清單 / 住宿 / 行李
    ============================================================ */
 
@@ -42,7 +42,8 @@
   TRIP = normTrip(TRIP);
 
   /* ---------- 日期工具（一律用日本時間） ---------- */
-  const jstDate = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const tzMin = () => { const m = /^([+-])(\d\d):(\d\d)$/.exec(TRIP.tz || '+09:00'); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 540; };
+  const jstDate = () => new Date(Date.now() + tzMin() * 60000).toISOString().slice(0, 10);
   const startAt = () => new Date(TRIP.start + 'T00:00:00' + TRIP.tz);
   const endAt = () => new Date(TRIP.end + 'T23:59:59' + TRIP.tz);
   const md = (iso) => { const [, m, d] = iso.split('-'); return `${+m}/${+d}`; };
@@ -75,8 +76,8 @@
           <div class="hero-body">
             <div class="tags">${TRIP.cities.map((c) => `<span class="tag t-coral">${esc(c)}</span>`).join('')}<span class="tag t-green">${nDays} 天</span></div>
             <h1>${esc(TRIP.title)}</h1>
-            <p class="dates">${TRIP.start.slice(0, 4)}.${md(TRIP.start).replace('/', '.')}（${TRIP.days[0].wk}）– ${md(TRIP.end).replace('/', '.')}（${TRIP.days[nDays - 1].wk}）</p>
-            <p class="dates">${esc(TRIP.sub)}</p>
+            ${nDays ? `<p class="dates">${TRIP.start.slice(0, 4)}.${md(TRIP.start).replace('/', '.')}（${TRIP.days[0].wk}）– ${md(TRIP.end).replace('/', '.')}（${TRIP.days[nDays - 1].wk}）</p>` : '<p class="dates">還沒有排日期</p>'}
+            ${TRIP.sub ? `<p class="dates">${esc(TRIP.sub)}</p>` : ''}
             <p class="cd-lab" id="cd-lab"></p>
             <div id="cd"></div>
             <div class="ed-row ed">${edBtn('trip-edit', '', '修改標題與城市')}</div>
@@ -88,11 +89,11 @@
           <div class="flights two">${TRIP.flights.map((f, i) => flightCard(f, i)).join('')}</div>
         </section>
 
-        <section class="card strat full" aria-labelledby="h-strat">
-          <h3 id="h-strat">交通策略：${esc(s.headline)}</h3>
+        <section class="card strat full${s.headline || s.points.length || s.mustBook.length ? '' : ' only-ed'}" aria-labelledby="h-strat">
+          <h3 id="h-strat">交通策略${s.headline ? '：' + esc(s.headline) : ''}</h3>
           <ul>${s.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-          <div class="book">
-            <p><span class="tag t-coral">唯二要先訂</span></p>
+          <div class="book"${s.mustBook.length ? '' : ' hidden'}>
+            <p><span class="tag t-coral">要先訂</span></p>
             ${s.mustBook.map((b) => `<p>${TRIP.days[b.day - 1] ? `Day ${b.day}（${md(TRIP.days[b.day - 1].date)}）` : ''}${esc(b.text)}</p>`).join('')}
           </div>
           <div class="ed-row ed">${edBtn('strategy-edit', '', '修改交通策略')}</div>
@@ -113,11 +114,12 @@
   function tickCountdown() {
     const box = $('#cd'), lab = $('#cd-lab');
     if (!box) return;
+    if (!TRIP.days.length) { lab.textContent = ''; box.innerHTML = ''; box.dataset.mode = ''; return; }
     const now = Date.now(), t0 = startAt().getTime(), t1 = endAt().getTime();
     if (now < t0) {
       const diff = Math.floor((t0 - now) / 1000);
       const d = Math.floor(diff / 86400), h = Math.floor(diff % 86400 / 3600), m = Math.floor(diff % 3600 / 60), s = diff % 60;
-      lab.textContent = `距離京都行程第 1 天（${md(TRIP.start)}）出發`;
+      lab.textContent = `距離第 1 天（${md(TRIP.start)}）出發`;
       const cells = [[d, '天'], [h, '時'], [m, '分'], [s, '秒']];
       if (box.dataset.mode !== 'count') {
         box.className = 'cd'; box.dataset.mode = 'count';
@@ -136,7 +138,7 @@
       lab.textContent = '旅程已結束';
       if (box.dataset.mode !== 'done') {
         box.className = ''; box.dataset.mode = 'done';
-        box.innerHTML = `<div class="cd-state"><b>${TRIP.days.length} 天的京都晚秋，圓滿結束</b><br><span>行程和清單都還留著，隨時可以翻回來看。</span><br><button class="cd-link" data-go-day="1">重看行程</button></div>`;
+        box.innerHTML = `<div class="cd-state"><b>${TRIP.days.length} 天的旅程，圓滿結束</b><br><span>行程和清單都還留著，隨時可以翻回來看。</span><br><button class="cd-link" data-go-day="1">重看行程</button></div>`;
       }
     }
   }
@@ -205,7 +207,7 @@
       <div class="days-bar"><div class="days-in" role="tablist" aria-label="選擇日期">${bar}</div></div>
       <div id="day-panel" role="tabpanel" class="tl-wrap"></div>
       <div class="ed-row ed center">${edBtn('day-add', '', '＋ 新增一天')}</div>
-      <p class="foot">${TRIP.days.length} 天交通費合計約 ${yen(all[0])}${all[0] === all[1] ? '' : '～' + yen(all[1])} 日圓，另加小火車 ${yen(all[2])} 日圓。</p>`;
+      ${all[1] || all[2] ? `<p class="foot">${TRIP.days.length} 天交通費合計約 ${yen(all[0])}${all[0] === all[1] ? '' : '～' + yen(all[1])} 日圓${all[2] ? `，另加 ${yen(all[2])} 日圓` : ''}。</p>` : ''}`;
   }
 
   function showDay(n, animate) {
@@ -236,7 +238,7 @@
         <div class="ed-row ed">${edBtn('day-edit', `data-d="${n}"`, '修改當日主題')}${edBtn('day-del', `data-d="${n}"`, '刪除這一天', 'danger')}</div></div></div>
       <ol class="timeline">${rows}</ol>
       <div class="ed-row ed center add-bar">${edBtn('stop-add', `data-d="${n}" data-type="place"`, '＋ 景點')}${edBtn('stop-add', `data-d="${n}" data-type="move"`, '＋ 交通')}${edBtn('stop-add', `data-d="${n}" data-type="meal"`, '＋ 用餐')}</div>
-      <div class="fare-sum"><span>今日交通費${d.fareNote ? '（' + esc(d.fareNote) + '）' : ''}</span><b>${fareText(d)}</b></div>
+      <div class="fare-sum${d.fare[1] || d.extra ? '' : ' only-ed'}"><span>今日交通費${d.fareNote ? '（' + esc(d.fareNote) + '）' : ''}</span><b>${fareText(d)}</b></div>
       <div class="day-nav">
         <button data-day="${n - 1}" ${n === 1 ? 'hidden' : ''}>← 前一天</button>
         <button data-day="${n + 1}" ${n === TRIP.days.length ? 'hidden' : ''} style="margin-left:auto">下一天 →</button>
@@ -359,7 +361,7 @@
     TABS.forEach((t) => { $('#view-' + t).hidden = t !== tab; });
     $$('.nav button').forEach((b) => b.toggleAttribute('aria-current', false));
     $$('.nav button').forEach((b) => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    document.title = (tab === 'home' ? '' : TAB_LABEL[tab] + '｜') + '京都晚秋追楓';
+    document.title = (tab === 'home' ? '' : TAB_LABEL[tab] + '｜') + TRIP.title;
     if (tab === 'plan') {
       const n = day || (wasPlan ? curDay : defaultDay());
       showDay(n, !!opts.animate);
@@ -392,9 +394,26 @@
     }
     renderAll();
   }
+  let loaded = false;
   function onData(data) {
-    if (window.Editor && Editor.busy()) { pending = data; return; }
+    if (!data.trip) return;
+    if (loaded && window.Editor && Editor.busy()) { pending = data; return; }
     applyRemote(data);
+    document.body.classList.remove('trip-loading');
+    if (!loaded) {
+      loaded = true;
+      const p = parseHash();
+      go(p.tab, p.day, { keepScroll: true });
+    } else {
+      document.title = (curTab === 'home' ? '' : TAB_LABEL[curTab] + '｜') + TRIP.title;
+    }
+  }
+  function onMissing() {
+    loaded = false; pending = null;
+    document.body.classList.add('trip-loading');
+    TABS.forEach((t) => { $('#view-' + t).hidden = t !== 'home'; });
+    $('#view-home').innerHTML = `<div class="card msg"><h1>找不到這個行程</h1><p class="muted">可能已經被刪除，或網址有誤。</p><p><a class="cd-link" href="./">回到所有行程</a></p></div>`;
+    document.title = '找不到行程';
   }
   function flushPending() { if (pending) { const d = pending; pending = null; applyRemote(d); } }
 
@@ -409,9 +428,10 @@
   /* ---------- 啟動 ---------- */
   function init() {
     document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">${LEAF_DEFS}</svg>`);
+    if (!Cloud.tripId) { document.body.classList.add('lib-mode'); window.__libMode = true; return; }
+    document.body.classList.add('trip-mode', 'trip-loading');
+    $('#view-home').innerHTML = '<div class="card msg"><p class="muted">載入行程中…</p></div>';
     $('#nav-in').innerHTML = TABS.map((t) => `<button data-tab="${t}">${ICONS[TAB_ICON[t]]}<span>${TAB_LABEL[t]}</span></button>`).join('');
-
-    renderAll();
 
     document.addEventListener('click', (e) => {
       const tab = e.target.closest('[data-tab]');
@@ -453,16 +473,14 @@
     });
 
     window.addEventListener('hashchange', () => {
+      if (!loaded) return;
       const p = parseHash();
       if (p.tab === curTab && (p.tab !== 'plan' || p.day === null || p.day === curDay)) return;
       go(p.tab, p.day, { keepScroll: true });
     });
 
     setInterval(tickCountdown, 1000);
-    Cloud.start({ onData, onStatus: (st, msg) => { window.__cloudStatus = [st, msg]; if (window.Editor) Editor.setStatus(st, msg); } });
-
-    const p = parseHash();
-    go(p.tab, p.day, { keepScroll: true });
+    Cloud.start({ onData, onMissing, onStatus: (st, msg) => { window.__cloudStatus = [st, msg]; if (window.Editor) Editor.setStatus(st, msg); } });
   }
 
   init();
