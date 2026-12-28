@@ -367,3 +367,31 @@ body.modal-open { overflow: hidden; }
 .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .btn-main, .btn-sub { padding: 8px 22px; border: var(--line); border-radius: 999px; background: var(--paper); font-size: 1rem; }
 .btn-main { background: var(--yellow); }
+
+/* ---------- 多行程：行程列表 ---------- */
+.crumb { display: none; max-width: 920px; margin: 14px auto -6px; padding: 0 18px; color: var(--dim); text-decoration: none; font-size: .95rem; }
+.crumb:hover { color: var(--ink); text-decoration: underline; }
+body.trip-mode .crumb { display: block; }
+body.trip-mode #view-lib { display: none; }
+body.lib-mode { padding-top: 0; }
+body.lib-mode .nav, body.lib-mode .view:not(#view-lib) { display: none; }
+body.trip-loading .nav, body.trip-loading .edbar { visibility: hidden; }
+.msg { text-align: center; padding: 28px 18px; }
+.msg h1, .msg h2 { font-size: 1.4rem; font-weight: 400; margin-bottom: 6px; }
+.msg .cd-link { display: inline-block; text-decoration: none; color: var(--ink); }
+.lib-actions { margin: 0 0 18px; }
+.lib-actions .btn-main { cursor: pointer; }
+.trip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.trip-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.trip-link { display: block; color: inherit; text-decoration: none; flex: 1; }
+.trip-art { background: var(--tint-aqua); padding: 26px 40px 14px; border-bottom: var(--line); }
+.trip-art svg { display: block; width: 100%; height: 120px; overflow: visible; }
+.trip-body { padding: 14px 16px 12px; }
+.trip-body .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.trip-body h2 { font-size: 1.25rem; font-weight: 400; line-height: 1.4; }
+.trip-body p { margin-top: 4px; font-size: .92rem; }
+.trip-cities { color: var(--dim); }
+.trip-card .ed-row { padding: 0 16px 14px; }
+.trip-card:hover { background: var(--tint-yellow); }
+.linkish { background: none; border: 0; color: var(--dim); text-decoration: underline; font: inherit; cursor: pointer; }
+body:not(.editing) .only-ed { display: none; }
