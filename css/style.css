@@ -85,7 +85,9 @@ ul, ol { padding: 0; list-style: none; }
 .tbd { display: inline-block; padding: 0 10px; border: 2px dashed var(--dim); border-radius: 999px; color: var(--dim); font-size: .9rem; }
 
 /* ---------- 首頁 ---------- */
-.home-grid { display: grid; gap: 18px; }
+.home-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.home-grid > * { min-width: 0; }
+.hero h1, .flight .note, .strat li, .dates { overflow-wrap: anywhere; }
 .hero { padding: 0; overflow: hidden; }
 .hero svg { display: block; width: 100%; height: auto; border-bottom: var(--line); }
 .hero-body { padding: 18px 18px 20px; }
@@ -101,7 +103,7 @@ ul, ol { padding: 0; list-style: none; }
 .cd-state b { font-weight: 400; font-size: 1.25rem; }
 .cd-link { margin-top: 10px; padding: 6px 18px; border: var(--line); border-radius: 999px; background: var(--yellow); }
 
-.flights { display: grid; gap: 14px; }
+.flights { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .flight header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .route { display: grid; grid-template-columns: 1fr 96px 1fr; align-items: center; gap: 6px; }
 .route .pt:last-child { text-align: right; }
@@ -404,3 +406,11 @@ body:not(.editing) .only-ed { display: none; }
 .trip-card .card-tools .pill { cursor: pointer; }
 .imp-card textarea { min-height: 180px; font-size: .95rem; }
 .imp-tip { color: var(--dim); font-size: .85rem; line-height: 1.6; }
+
+.trash { margin-top: 34px; }
+.trash-tip { font-size: .9rem; margin: -4px 0 12px; }
+.trash-list { list-style: none; display: grid; gap: 10px; padding: 0; }
+.trash-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: var(--tint-coral); }
+.trash-item small { display: block; color: var(--dim); margin-top: 2px; }
+.trash-btns { display: flex; gap: 8px; }
+.trash-btns .pill { cursor: pointer; }
